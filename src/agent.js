@@ -67,7 +67,17 @@ class Agent {
 
     if (u.intent === 'stop') {
       if (c.phone) this.store.data.optOut[phoneHash(c.phone)] = true;
-      c.state = 'opted_out'; c.pending = null; reply('stopped'); return done();
+      c.state = 'opted_out'; c.pending = null;
+      const tms = this.clients.get(c.id);
+      if (tms) {
+        try {
+          await tms.write(c.awb, 'opt_out', {});
+          this.event(c, 'tms_write', 'opt_out ok');
+        } catch (e) {
+          this.event(c, 'tms_write_failed', `opt_out: ${e.message}`);
+        }
+      }
+      reply('stopped'); return done();
     }
     if (c.state === 'opted_out' || c.state === 'human') return done();
     if (u.intent === 'abuse') { c.state = 'closed'; c.pending = null; reply('closed'); return done(); }
@@ -76,7 +86,7 @@ class Agent {
     if (u.intent === 'refund') { c.state = 'human'; reply('no_promise'); return done(); }
 
     if (c.pending) {
-      const corrected = u.date || u.pincode || u.badPincode;
+      const corrected = u.date || u.slot || u.pincode || u.badPincode;
       if (u.intent === 'yes' && !corrected) { await this.commit(c, reply); return done(); }
       if (u.intent === 'no' && !corrected) {
         const a = c.pending.action; c.pending = null; c.slots = {};
@@ -88,19 +98,36 @@ class Agent {
       c.pending = { action, params };
       reply(`confirm_${action}`, params);
     };
+    if (u.date) c.slots.date = u.date;
+    if (u.slot) c.slots.slot = u.slot;
+
     if (u.intent === 'prepaid') propose('switch_prepaid', {});
     else if (u.intent === 'cancel') propose('rto', {});
     else if (u.badPincode) { c.pending = null; reply('bad_pincode'); }
     else if (u.pincode) {
       if (!/^[1-9]\d{5}$/.test(u.pincode)) { c.pending = null; reply('bad_pincode'); }
       else {
-        const prev = c.slots.partial || '';
-        const address = `${prev} ${text}`.trim();
-        if (address.replace(/\d{6}/, '').trim().length < 10) reply('ask_address');
-        else { c.slots.partial = ''; propose('update_address', { address, pincode: u.pincode }); }
+        const tms = this.clients.get(c.id);
+        const pinInfo = tms && typeof tms.checkPincode === 'function' ? await tms.checkPincode(u.pincode) : { valid: true, serviceable: true };
+        if (!pinInfo.valid || !pinInfo.serviceable) {
+          c.pending = null; c.slots.partial = ''; reply('unserviceable_pincode', { pincode: u.pincode });
+        } else {
+          const prev = c.slots.partial || '';
+          const address = `${prev} ${text}`.trim();
+          if (address.replace(/\d{6}/, '').trim().length < 10) reply('ask_address');
+          else { c.slots.partial = ''; propose('update_address', { address, pincode: u.pincode }); }
+        }
       }
-    } else if (u.date) propose('reschedule', { date: u.date });
-    else if (c.reason === 'wrong_address') {
+    } else if (u.date || (u.slot && c.slots.date)) {
+      if (c.slots.date && c.slots.slot) {
+        const { date, slot } = c.slots;
+        c.slots.date = null; c.slots.slot = null;
+        propose('reschedule', { date, slot });
+      } else {
+        c.pending = null;
+        reply('ask_slot', { date: c.slots.date });
+      }
+    } else if (c.reason === 'wrong_address') {
       if (text.length >= 10) c.slots.partial = text;
       reply('ask_address');
     } else reply('ask_date');
@@ -126,15 +153,22 @@ class Agent {
     }
   }
 
-  // One reminder only, for conversations with no customer reply
+  // One reminder only, then hand off to a human if still no reply
   remind(afterMs) {
     for (const c of Object.values(this.store.data.conversations)) {
       const last = c.messages.at(-1);
-      if (c.state === 'open' && !c.reminded && last?.from === 'agent' && Date.now() - Date.parse(last.at) > afterMs) {
+      if (c.state !== 'open' || last?.from !== 'agent') continue;
+      if (Date.now() - Date.parse(last.at) <= afterMs) continue;
+      if (!c.reminded) {
         c.reminded = true;
         this.send(c, 'reminder');
-        this.store.save();
+      } else {
+        c.state = 'human';
+        c.pending = null;
+        this.event(c, 'human_handoff', 'no_reply');
+        this.send(c, 'handoff');
       }
+      this.store.save();
     }
   }
 }

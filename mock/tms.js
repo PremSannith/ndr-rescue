@@ -92,7 +92,8 @@ function createMock({ fail = 0, lose = 0 } = {}) {
   app.get('/v1/pincodes/:pincode', (req, res) => {
     const pincode = req.params.pincode;
     const valid = /^[1-9]\d{5}$/.test(pincode);
-    res.json({ pincode, valid, serviceable: valid });
+    const serviceable = valid && pincode !== '999999';
+    res.json({ pincode, valid, serviceable });
   });
 
   app.post('/v1/shipments/:awb/:action', (req, res) => {

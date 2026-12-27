@@ -64,6 +64,10 @@ class TmsClient {
     return page.items[0] || null;
   }
 
+  async checkPincode(pincode) {
+    return this.get(map.getPincode(pincode));
+  }
+
   async listNdrs() {
     const out = [];
     let cursor = null;

@@ -36,6 +36,8 @@ module.exports = {
     if (/address|pincode/.test(t)) return 'wrong_address';
     if (/not.?order|fake/.test(t)) return 'not_ordered';
     if (/refus|reject/.test(t)) return 'refused';
+    if (/cod/.test(t)) return 'cod_not_ready';
+    if (/future/.test(t)) return 'future_delivery';
     return 'unreachable';
   },
   actions: {
@@ -43,7 +45,7 @@ module.exports = {
       path: (awb) => `/v1/shipments/${awb}/reattempt`,
       body: (p) => ({
         date: p.date,
-        slot: p.slot || 'morning',
+        slot: p.slot,
         ...(p.note ? { note: p.note } : {}),
       }),
       applied: (s, p) => s.rescheduleDate === p.date && (!p.slot || s.rescheduleSlot === p.slot),
