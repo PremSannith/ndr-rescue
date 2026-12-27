@@ -50,8 +50,8 @@ function parseDate(t, now = new Date()) {
 
 function parseSlot(t) {
   const s = t.toLowerCase();
-  if (/\b(morning|subah|mrng|am)\b|सुबह|सवेरे|காலை/.test(s)) return 'morning';
-  if (/\b(afternoon|dopahar|noon|pm)\b|दोपहर|மதியம்/.test(s)) return 'afternoon';
+  if (/\b(morning|subah|mrng)\b|\b\d{1,2}(?::\d{2})?\s*am\b|सुबह|सवेरे|காலை/.test(s)) return 'morning';
+  if (/\b(afternoon|dopahar|noon)\b|\b\d{1,2}(?::\d{2})?\s*pm\b|दोपहर|மதியம்/.test(s)) return 'afternoon';
   if (/\b(evening|shaam|sham|night)\b|शाम|மாலை/.test(s)) return 'evening';
   return null;
 }

@@ -64,6 +64,10 @@ test('reschedule asks for slot when omitted and rejects Sunday or >3 days', () =
   const fri = new Date('2026-12-25T06:30:00Z');
   assert.equal(parseDate('day after', fri), null);
   assert.equal(parseSlot('evening please'), 'evening');
+  assert.equal(parseSlot('I am busy'), null);
+  assert.equal(parseSlot('pm'), null);
+  assert.equal(parseSlot('10 am'), 'morning');
+  assert.equal(parseSlot('2:30pm'), 'afternoon');
 });
 test('agent asks for slot when date given without slot', async () => {
   const x = await setup();
