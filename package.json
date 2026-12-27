@@ -1,0 +1,13 @@
+{
+  "name": "ndr-rescue",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=20.6" },
+  "scripts": {
+    "start": "node src/server.js",
+    "mock": "node mock/tms.js",
+    "test": "node --test",
+    "eval": "node scripts/eval.js"
+  },
+  "dependencies": { "express": "^4.21.0" }
+}

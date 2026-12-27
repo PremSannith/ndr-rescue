@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delivery chat</title>
+<style>body{font:15px system-ui;max-width:480px;margin:auto;padding:12px;background:#ece5dd}
+.m{padding:8px 12px;border-radius:10px;margin:6px 0;background:#fff;max-width:80%;width:fit-content}.customer{background:#dcf8c6;margin-left:auto}
+form{display:flex;gap:6px;position:sticky;bottom:8px}input{flex:1;padding:10px;font:inherit}</style>
+<div id="chat"></div><form id="f"><input id="t" placeholder="Message" autocomplete="off"><button>Send</button></form>
+<script>
+const url = '/api/chat/' + encodeURIComponent(new URLSearchParams(location.search).get('id'));
+async function load() {
+  const d = await (await fetch(url)).json();
+  document.getElementById('chat').replaceChildren(...(d.messages || []).map((m) => { const e = document.createElement('div'); e.className = 'm ' + m.from; e.textContent = m.text; return e; }));
+}
+document.getElementById('f').onsubmit = async (ev) => {
+  ev.preventDefault(); const t = document.getElementById('t'); const text = t.value; t.value = '';
+  await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }); load();
+};
+load(); setInterval(load, 3000);
+</script>
